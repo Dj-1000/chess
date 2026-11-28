@@ -72,7 +72,6 @@ type Props = {
   online?: OnlineInfo
   playerId: string
   themeId: ThemeId
-  onThemeChange: (id: ThemeId) => void
   onExit: () => void
   onNewGame: () => void
 }
@@ -84,7 +83,6 @@ export default function Game({
   online,
   playerId,
   themeId,
-  onThemeChange,
   onExit,
   onNewGame,
 }: Props) {
@@ -832,26 +830,6 @@ export default function Game({
             Flip board after each move
           </label>
         )}
-
-        <div className="theme-picker">
-          <span className="label">Board theme</span>
-          <div className="swatches">
-            {(Object.keys(THEMES) as ThemeId[]).map((id) => (
-              <button
-                key={id}
-                className={`swatch ${id === themeId ? 'on' : ''}`}
-                aria-pressed={id === themeId}
-                onClick={() => onThemeChange(id)}
-              >
-                <span className="chips">
-                  <i style={{ background: THEMES[id].light }} />
-                  <i style={{ background: THEMES[id].dark }} />
-                </span>
-                {THEMES[id].name}
-              </button>
-            ))}
-          </div>
-        </div>
 
         <div className="buttons">
           {!isOnline && (

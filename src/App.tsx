@@ -1,14 +1,16 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { APP_NAME } from './config'
+import { THEMES, type ThemeId } from './themes'
 import type { Level } from './levels'
 import Home from './Home'
 import Setup from './Setup'
 import Game from './Game'
 import Avatar from './Avatar'
+import Logo from './Logo'
+import ThemeToggle from './ThemeToggle'
 import ChooseCharacter from './ChooseCharacter'
 import { characterById, getSavedPlayerId, savePlayerId } from './players'
 import { gameFromUrl, setUrlGame } from './links'
-import { THEMES, type ThemeId } from './themes'
 
 // The online screens (and Firebase with them) are downloaded only when needed
 const OnlineSetup = lazy(() => import('./OnlineSetup'))
@@ -70,29 +72,28 @@ export default function App() {
   return (
     <main className="app">
       <header className="topbar">
-        <img
-          className="logo"
-          src={`${import.meta.env.BASE_URL}favicon.svg`}
-          alt=""
-        />
+        <Logo className="logo" />
         <span>{APP_NAME}</span>
-        {me &&
-          (canChange ? (
-            <button
-              className="me"
-              title="Change your character"
-              onClick={() => setChoosing(true)}
-            >
-              <Avatar character={me} />
-              <span>{me.name}</span>
-              <small>Change</small>
-            </button>
-          ) : (
-            <div className="me">
-              <Avatar character={me} />
-              <span>{me.name}</span>
-            </div>
-          ))}
+        <div className="topbar-right">
+          {me &&
+            (canChange ? (
+              <button
+                className="me"
+                title="Change your character"
+                onClick={() => setChoosing(true)}
+              >
+                <Avatar character={me} />
+                <span>{me.name}</span>
+                <small>Change</small>
+              </button>
+            ) : (
+              <div className="me">
+                <Avatar character={me} />
+                <span>{me.name}</span>
+              </div>
+            ))}
+          <ThemeToggle themeId={themeId} onChange={setThemeId} />
+        </div>
       </header>
 
       {!playerId || choosing ? (
@@ -159,7 +160,6 @@ export default function App() {
                   gameId={onlineId}
                   playerId={playerId}
                   themeId={themeId}
-                  onThemeChange={setThemeId}
                   onExit={goHome}
                   onSwitchGame={openOnline}
                 />
@@ -173,7 +173,6 @@ export default function App() {
               mode="pass"
               playerId={playerId}
               themeId={themeId}
-              onThemeChange={setThemeId}
               onExit={goHome}
               onNewGame={goHome}
             />
@@ -187,7 +186,6 @@ export default function App() {
               playerColor={config.color}
               playerId={playerId}
               themeId={themeId}
-              onThemeChange={setThemeId}
               onExit={goHome}
               onNewGame={() => setScreen('setup')}
             />

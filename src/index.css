@@ -1080,3 +1080,90 @@ button:focus-visible {
 :root[data-theme='paper'] .strip.active .avatar {
   box-shadow: 0 0 0 0.15rem var(--accent);
 }
+
+/* Logo colors per theme */
+:root {
+  --logo-bg: var(--panel);
+  --logo-mark: var(--accent);
+  --logo-ring: color-mix(in srgb, var(--accent) 45%, transparent);
+  --logo-shadow: drop-shadow(0 0.15rem 0.4rem rgba(0, 0, 0, 0.45));
+}
+
+:root[data-theme='paper'] {
+  --logo-bg: var(--accent);
+  --logo-mark: #f6f3ec;
+  --logo-ring: color-mix(in srgb, #1f2320 18%, transparent);
+  --logo-shadow: drop-shadow(0 0.1rem 0.3rem rgba(31, 35, 32, 0.18));
+}
+
+.topbar .logo {
+  filter: var(--logo-shadow);
+}
+
+/* Header: your character and the theme button on the right */
+.topbar-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.theme-toggle {
+  width: 2.6rem;
+  height: 2.6rem;
+  min-height: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: transparent;
+  border-color: transparent;
+  color: var(--accent);
+}
+
+.theme-toggle:not(:disabled):hover {
+  background: var(--btn);
+  border-color: var(--btn-line);
+}
+
+.theme-toggle svg {
+  width: 1.35rem;
+  height: 1.35rem;
+  animation: theme-icon-in 0.35s ease;
+}
+
+@keyframes theme-icon-in {
+  from {
+    opacity: 0;
+    transform: rotate(-60deg) scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-toggle svg {
+    animation: none;
+  }
+}
+
+/* Bottom of the page: the note and the credits, centered and matching */
+.note,
+.credit {
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--muted);
+  text-align: center;
+}
+
+.note {
+  margin-top: auto;
+  padding-top: 2.5rem;
+}
+
+.credit {
+  padding: 0.5rem 2rem 1.25rem;
+}

@@ -89,7 +89,7 @@ export default function Home({ onPlay }: { onPlay: (mode: Mode) => void }) {
         ))}
       </div>
 
-      <p className="note">No sign-up. Your games are saved on this device.</p>
+      <p className="note">No sign-up needed. Your theme and character are saved on this device.</p>
     </section>
   )
 }
