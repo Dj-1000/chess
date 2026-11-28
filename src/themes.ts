@@ -1,4 +1,4 @@
-export type ThemeId = 'classic' | 'walnut'
+export type ThemeId = 'hall' | 'paper' | 'walnut'
 
 export type Theme = {
   name: string
@@ -10,6 +10,7 @@ export type Theme = {
 // To add a theme later: add it here, add its colors in index.css,
 // and drop its piece images in public/pieces/<folder>.
 export const THEMES: Record<ThemeId, Theme> = {
-  classic: { name: 'Classic', light: '#ebe3cf', dark: '#6f9a82', pieceSet: 'jupiter' },
+  hall: { name: 'Tournament', light: '#ece3d0', dark: '#5f7d6c', pieceSet: 'jupiter' },
+  paper: { name: 'Paper', light: '#ebe5d6', dark: '#7d907f', pieceSet: 'jupiter' },
   walnut: { name: 'Walnut', light: '#d9b98c', dark: '#9a6a47', pieceSet: 'juno' },
 }

@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { APP_NAME } from './config'
-import type { ThemeId } from './themes'
 import type { Level } from './levels'
 import Home from './Home'
 import Setup from './Setup'
@@ -9,6 +8,7 @@ import Avatar from './Avatar'
 import ChooseCharacter from './ChooseCharacter'
 import { characterById, getSavedPlayerId, savePlayerId } from './players'
 import { gameFromUrl, setUrlGame } from './links'
+import { THEMES, type ThemeId } from './themes'
 
 // The online screens (and Firebase with them) are downloaded only when needed
 const OnlineSetup = lazy(() => import('./OnlineSetup'))
@@ -17,11 +17,12 @@ const OnlineRoom = lazy(() => import('./OnlineRoom'))
 function loadTheme(): ThemeId {
   try {
     const saved = localStorage.getItem('theme')
-    if (saved === 'classic' || saved === 'walnut') return saved
+    if (saved && saved in THEMES) return saved as ThemeId
+    if (saved === 'classic') return 'hall' // the old default becomes Tournament hall
   } catch {
     // storage unavailable: use the default
   }
-  return 'classic'
+  return 'hall'
 }
 
 type Screen = 'home' | 'setup' | 'pass' | 'computer' | 'online-setup' | 'online'

@@ -1,21 +1,50 @@
+/* Tournament hall: the default */
 :root {
-  --bg: #14181b;
-  --panel: #1d2327;
-  --line: #2b343a;
-  --text: #eef1ee;
-  --muted: #a9b5ae;
-  --accent: #8fcf9a;
-  --btn: #262e33;
-  --btn-line: #3a464d;
-  --sq-light: #ebe3cf;
-  --sq-dark: #6f9a82;
-  --accent-ink: #10201a;
+  color-scheme: dark;
+  --bg: #12161c;
+  --panel: #1a2029;
+  --line: #2a3240;
+  --text: #efe8da;
+  --muted: #9aa3ad;
+  --accent: #c9a45c;
+  --btn: #212834;
+  --btn-line: #333d4c;
+  --sq-light: #ece3d0;
+  --sq-dark: #5f7d6c;
+  --accent-ink: #1d1608;
+  --font-heading: 'Cormorant Garamond', Georgia, serif;
+  --heading-weight: 600;
+  --heading-scale: 1.18; /* serif type reads smaller, so headings grow a little */
+  --raise: none;
 }
 
+/* Modern paper: light */
+:root[data-theme='paper'] {
+  color-scheme: light;
+  --bg: #f6f3ec;
+  --panel: #ffffff;
+  --line: #e3ddd0;
+  --text: #1f2320;
+  --muted: #6b706a;
+  --accent: #2f6b4f;
+  --btn: #f1ede4;
+  --btn-line: #d9d2c3;
+  --sq-light: #ebe5d6;
+  --sq-dark: #7d907f;
+  --accent-ink: #ffffff;
+  --font-heading: 'Inter', system-ui, sans-serif;
+  --heading-weight: 600;
+  --heading-scale: 1;
+  --raise: 0 1px 2px rgba(31, 35, 32, 0.04), 0 6px 20px rgba(31, 35, 32, 0.05);
+}
+
+/* Walnut */
 :root[data-theme='walnut'] {
+  color-scheme: dark;
   --bg: #1c1714;
   --panel: #261f1a;
   --line: #3a2f27;
+  --text: #f3e6d3;
   --muted: #c0b3a2;
   --accent: #e0a96d;
   --btn: #33291f;
@@ -23,6 +52,10 @@
   --sq-light: #d9b98c;
   --sq-dark: #9a6a47;
   --accent-ink: #2a1a0c;
+  --font-heading: 'Cormorant Garamond', Georgia, serif;
+  --heading-weight: 600;
+  --heading-scale: 1.18;
+  --raise: none;
 }
 
 html {
@@ -34,7 +67,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, sans-serif;
+  font-family: 'Inter', system-ui, sans-serif;
 }
 
 .app {
@@ -963,4 +996,87 @@ button.me:hover {
   .waiting::before {
     animation: none;
   }
+}
+
+/* ---- Refined look: headings, buttons, surfaces ---- */
+h1,
+h2,
+.topbar > span {
+  font-family: var(--font-heading);
+  font-weight: var(--heading-weight);
+}
+
+.topbar > span {
+  font-size: calc(1.4rem * var(--heading-scale));
+}
+
+.home h1 {
+  font-size: calc(3.2rem * var(--heading-scale));
+  letter-spacing: -0.02em;
+}
+
+.card h2 {
+  font-size: calc(1.4rem * var(--heading-scale));
+}
+
+.setup-head h1 {
+  font-size: calc(1.8rem * var(--heading-scale));
+}
+
+.over h2 {
+  font-size: calc(1.9rem * var(--heading-scale));
+}
+
+@media (max-width: 900px) {
+  .home h1 {
+    font-size: calc(2.4rem * var(--heading-scale));
+  }
+}
+
+.card,
+.panel,
+.setup-card {
+  box-shadow: var(--raise);
+}
+
+.card {
+  transition: border-color 0.2s;
+}
+
+.card:hover {
+  border-color: var(--btn-line);
+}
+
+button {
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    filter 0.15s,
+    transform 0.1s;
+}
+
+button:not(:disabled):hover {
+  border-color: var(--accent);
+}
+
+.primary:not(:disabled):hover {
+  filter: brightness(1.08);
+}
+
+button:not(:disabled):active {
+  transform: scale(0.98);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The light theme's avatar ring and turn dot need a little more contrast */
+:root[data-theme='paper'] .avatar {
+  box-shadow: 0 0 0 0.15rem var(--line);
+}
+
+:root[data-theme='paper'] .strip.active .avatar {
+  box-shadow: 0 0 0 0.15rem var(--accent);
 }
