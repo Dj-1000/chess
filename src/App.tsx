@@ -42,9 +42,9 @@ export default function App() {
   const [playerId, setPlayerId] = useState<string | null>(getSavedPlayerId)
   const [choosing, setChoosing] = useState(false)
 
-  useEffect(() => {
-    document.title = APP_NAME
-  }, [])
+  // useEffect(() => {
+  //   document.title = APP_NAME
+  // }, [])
 
   useEffect(() => {
     document.documentElement.dataset.theme = themeId
