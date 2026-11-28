@@ -9,7 +9,6 @@ type Props = {
   gameId: string
   playerId: string
   themeId: ThemeId
-  onThemeChange: (id: ThemeId) => void
   onExit: () => void
   onSwitchGame: (id: string) => void
 }
@@ -35,7 +34,6 @@ export default function OnlineRoom({
   gameId,
   playerId,
   themeId,
-  onThemeChange,
   onExit,
   onSwitchGame,
 }: Props) {
@@ -188,7 +186,6 @@ export default function OnlineRoom({
         }}
         playerId={playerId}
         themeId={themeId}
-        onThemeChange={onThemeChange}
         onExit={onExit}
         onNewGame={onExit}
         />
