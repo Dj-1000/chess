@@ -11,6 +11,8 @@ import { characterById, pickOpponent } from './players'
 import GameOverDialog from './GameOverDialog'
 import InfoDialog from './InfoDialog'
 import { APP_NAME, DRAW_ACCEPT_CP, DRAW_MIN_PLIES, THINK_MS } from './config'
+// import * as net from './online'
+import type { Color, OnlineState } from './online'
 
 const tint = (c: string) => `linear-gradient(${c}, ${c})`
 const LAYER = {
@@ -40,10 +42,34 @@ const PROMOTION_CHOICES = [
   { id: 'N', name: 'knight' },
 ]
 
+// A move in UCI form, e.g. "e2e4" or "e7e8q"
+const uciOf = (m: { from: string; to: string; promotion?: string }) =>
+  m.from + m.to + (m.promotion ?? '')
+
+const sameList = (a: string[], b: string[]) =>
+  a.length === b.length && a.every((x, i) => x === b[i])
+
+type OnlineActions = {
+  sendMove: (ply: number, uci: string) => Promise<void>
+  resign: (color: Color) => Promise<void>
+  offerDraw: (color: Color) => Promise<void>
+  answerDraw: (accept: boolean) => Promise<void>
+  requestRematch: (color: Color) => Promise<void>
+}
+
+type OnlineInfo = {
+  gameId: string
+  color: 'w' | 'b'
+  state: OnlineState
+  opponentId: string // the other player's character
+  actions: OnlineActions
+}
+
 type Props = {
-  mode: 'pass' | 'computer'
+  mode: 'pass' | 'computer' | 'online'
   level?: Level
   playerColor?: 'w' | 'b'
+  online?: OnlineInfo
   playerId: string
   themeId: ThemeId
   onThemeChange: (id: ThemeId) => void
@@ -55,6 +81,7 @@ export default function Game({
   mode,
   level,
   playerColor,
+  online,
   playerId,
   themeId,
   onThemeChange,
@@ -62,8 +89,11 @@ export default function Game({
   onNewGame,
 }: Props) {
   const vsComputer = mode === 'computer'
+  const isOnline = mode === 'online' && !!online
+  // Against the computer or online, you only ever play one side
+  const fixedSide = vsComputer || isOnline
 
-  const [me, setMe] = useState<'w' | 'b'>(playerColor ?? 'w')
+  const [me, setMe] = useState<'w' | 'b'>(online?.color ?? playerColor ?? 'w')
   const [game] = useState(() => new Chess())
   const [fen, setFen] = useState(game.fen())
   const [selected, setSelected] = useState<string | null>(null)
@@ -75,8 +105,10 @@ export default function Game({
   const [autoFlip, setAutoFlip] = useState(false)
   const [confirmLeave, setConfirmLeave] = useState(false)
 
-  // How the game ended, when the board didn't decide it (resigned or agreed draw)
-  const [ended, setEnded] = useState<Ended | null>(null)
+  // How the game ended, when the board didn't decide it (resigned or agreed draw).
+  // Online, the shared game record decides this instead.
+  const [localEnded, setEnded] = useState<Ended | null>(null)
+  const ended: Ended | null = isOnline ? (online?.state.result ?? null) : localEnded
   const [showOver, setShowOver] = useState(false)
   const [dialog, setDialog] = useState<'resign' | 'draw' | null>(null)
   const [drawBusy, setDrawBusy] = useState(false)
@@ -92,10 +124,66 @@ export default function Game({
 
   // Faces and names: you, and the other side
   const mine = characterById(playerId)
-  const [opponent] = useState(() => pickOpponent(playerId, level))
+  const [opponent] = useState(() =>
+    online ? characterById(online.opponentId) : pickOpponent(playerId, level),
+  )
 
   const theme = THEMES[themeId]
   const pieces = useMemo(() => makePieces(theme.pieceSet), [theme.pieceSet])
+
+  // ---- Online: keep the board in step with the shared game ----
+  const oppColor: 'w' | 'b' = me === 'w' ? 'b' : 'w'
+  const serverMoves = online?.state.moves
+  const serverKey = serverMoves ? serverMoves.join(' ') : null
+  const serverRef = useRef<string[]>([])
+  const drawOffer = online?.state.drawOffer ?? null
+  const myOfferPending = isOnline && drawOffer === me
+  const opponentOffline = isOnline && !online?.state.online[oppColor]
+  const iWantRematch = isOnline && !!online?.state.rematch[me]
+  const oppWantsRematch = isOnline && !!online?.state.rematch[oppColor]
+
+  // Make the board match the server's move list. With keepPending, a move we
+  // just played that the server hasn't confirmed yet stays on the board.
+  function syncFromServer(list: string[], keepPending: boolean) {
+    const local = game.history({ verbose: true }).map(uciOf)
+    if (sameList(local, list)) return
+    if (keepPending && local.length === list.length + 1 && sameList(local.slice(0, -1), list)) {
+      return
+    }
+    const extendsLocal =
+      local.length <= list.length && sameList(local, list.slice(0, local.length))
+    if (!extendsLocal) game.reset()
+    for (const uci of list.slice(extendsLocal ? local.length : 0)) {
+      try {
+        game.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] })
+      } catch {
+        break // an impossible move in the record: stop there
+      }
+    }
+    setFen(game.fen())
+    setSelected(null)
+    setPending(null)
+  }
+
+  useEffect(() => {
+    if (serverKey === null) return
+    serverRef.current = serverMoves ?? []
+    syncFromServer(serverRef.current, true)
+  }, [serverKey]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Tell you when your draw offer was turned down
+  const prevOffer = useRef(drawOffer)
+  useEffect(() => {
+    if (prevOffer.current === me && drawOffer === null && !ended) {
+      setNotice(`${opponent.name} declined your draw offer.`)
+    }
+    prevOffer.current = drawOffer
+  }, [drawOffer]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Show the result card again when your opponent asks for a rematch
+  useEffect(() => {
+    if (oppWantsRematch && !iWantRematch) setShowOver(true)
+  }, [oppWantsRematch]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Start the engine when a computer game begins, stop it when leaving
   useEffect(() => {
@@ -150,7 +238,7 @@ export default function Game({
     }
   }, [fen, engine, gameId, me]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const orientation: 'white' | 'black' = vsComputer
+  const orientation: 'white' | 'black' = fixedSide
     ? me === 'w'
       ? 'white'
       : 'black'
@@ -176,16 +264,23 @@ export default function Game({
 
   function makeMove(from: string, to: string, promotion?: string) {
     if (ended || drawBusy) return false
-    if (vsComputer && game.turn() !== me) return false
+    if (fixedSide && game.turn() !== me) return false
     if (!promotion && needsPromotion(from, to)) {
       setPending({ from, to })
       return false
     }
     try {
-      game.move({ from, to, promotion })
+      const played = game.move({ from, to, promotion })
       setFen(game.fen())
       setSelected(null)
       setPending(null)
+      if (online) {
+        const ply = game.history().length - 1
+        online.actions.sendMove(ply, uciOf(played)).catch(() => {
+          setNotice('That move did not reach the server, so the board was refreshed.')
+          syncFromServer(serverRef.current, false)
+        })
+      }
       return true
     } catch {
       return false
@@ -205,7 +300,7 @@ export default function Game({
 
   function onSquareClick({ square }: { square: string }) {
     if (ended || drawBusy) return
-    if (vsComputer && game.turn() !== me) return
+    if (fixedSide && game.turn() !== me) return
     if (selected && legalTargets.some((m) => m.to === square)) {
       makeMove(selected, square)
       return
@@ -241,20 +336,41 @@ export default function Game({
   }
 
   // Same opponent again. Against the computer, the colors swap.
+  // Online, both players have to ask; then a new game opens for both.
   function rematch() {
+    if (online) {
+      online.actions.requestRematch(me)
+        .catch(() => setNotice('Could not send the rematch request.'))
+      setShowOver(false)
+      return
+    }
     if (vsComputer) setMe((c) => (c === 'w' ? 'b' : 'w'))
     newGame()
   }
 
   // Resigning ends the game at once
   function resign() {
-    setEnded({ kind: 'resign', loser: vsComputer ? me : game.turn() })
     setDialog(null)
     setSelected(null)
     setPending(null)
+    if (online) {
+      online.actions.resign(me)
+        .catch(() => setNotice('Could not resign. Check your connection.'))
+      return
+    }
+    setEnded({ kind: 'resign', loser: vsComputer ? me : game.turn() })
   }
 
   async function offerDraw() {
+    if (online) {
+      try {
+        await online.actions.offerDraw(me)
+        setNotice(`Draw offered. Waiting for ${opponent.name}…`)
+      } catch {
+        setNotice('Could not send the draw offer.')
+      }
+      return
+    }
     if (!vsComputer) {
       setDialog('draw') // the other player answers
       return
@@ -360,10 +476,12 @@ export default function Game({
   // How did the game end (if it did)?
   const colorName = (c: 'w' | 'b') => (c === 'w' ? 'White' : 'Black')
   const winnerHeadline = (winner: 'w' | 'b') =>
-    vsComputer
+    fixedSide
       ? winner === me
         ? 'You win!'
-        : 'The computer wins'
+        : vsComputer
+          ? 'The computer wins'
+          : `${opponent.name} wins`
       : `${colorName(winner)} wins`
   const drawOutcome = (reason: string): Outcome => ({
     kind: 'draw',
@@ -387,10 +505,12 @@ export default function Game({
   } else if (ended?.kind === 'resign') {
     const winner = ended.loser === 'w' ? 'b' : 'w'
     const headline = winnerHeadline(winner)
-    const reason = vsComputer
+    const reason = fixedSide
       ? ended.loser === me
         ? 'You resigned'
-        : 'The computer resigned'
+        : vsComputer
+          ? 'The computer resigned'
+          : `${opponent.name} resigned`
       : `${colorName(ended.loser)} resigned`
     outcome = { kind: 'resign', winner, headline, reason, status: `${reason}. ${headline}` }
   } else if (ended?.kind === 'agreed') {
@@ -451,20 +571,37 @@ export default function Game({
         ? 'Your move'
         : 'Computer to move'
     if (game.inCheck() && !thinking) status += ' (check)'
+  } else if (isOnline) {
+    status = game.turn() === me ? 'Your move' : `${opponent.name} to move`
+    if (game.inCheck()) status += ' (check)'
   } else {
     status = game.turn() === 'w' ? 'White to move' : 'Black to move'
     if (game.inCheck()) status += ' (check)'
   }
 
+  // A line under the status for online games
+  let onlineNote: string | null = null
+  if (isOnline) {
+    if (outcome && iWantRematch && !oppWantsRematch) {
+      onlineNote = `Rematch requested. Waiting for ${opponent.name}…`
+    } else if (outcome && oppWantsRematch && !iWantRematch) {
+      onlineNote = `${opponent.name} wants a rematch`
+    } else if (opponentOffline) {
+      onlineNote = `${opponent.name} is disconnected. They can rejoin with the same link.`
+    }
+  }
+
   const side = game.turn()
   const canUndo =
+    !isOnline &&
     !ended &&
     !drawBusy &&
     (vsComputer
       ? !thinking && moves.length > (me === 'w' ? 0 : 1)
       : moves.length > 0)
-  const myTurn = !vsComputer || (game.turn() === me && !thinking)
-  const canAct = !outcome && moves.length > 0 && myTurn && !drawBusy
+  const myTurn = !fixedSide || (game.turn() === me && !thinking)
+  // Online you can resign or offer a draw on either player's turn
+  const canAct = !outcome && moves.length > 0 && !drawBusy && (isOnline || myTurn)
 
   const bottomColor: 'w' | 'b' = orientation === 'white' ? 'w' : 'b'
   const topColor: 'w' | 'b' = bottomColor === 'w' ? 'b' : 'w'
@@ -479,7 +616,7 @@ export default function Game({
     capturedBy[c].reduce((sum, type) => sum + VALUE[type], 0)
 
   function nameOf(color: 'w' | 'b') {
-    const isMine = vsComputer ? color === me : color === 'w'
+    const isMine = fixedSide ? color === me : color === 'w'
     if (isMine) return mine.name
     return vsComputer ? `${opponent.name} (${level?.name} computer)` : opponent.name
   }
@@ -492,7 +629,7 @@ export default function Game({
           ? '0-1'
           : '1/2-1/2'
       : '*'
-    game.setHeader('Event', 'Casual game')
+    game.setHeader('Event', isOnline ? 'Online game' : 'Casual game')
     game.setHeader('Site', APP_NAME)
     game.setHeader('Date', new Date().toISOString().slice(0, 10).replace(/-/g, '.'))
     game.setHeader('White', nameOf('w'))
@@ -518,21 +655,26 @@ export default function Game({
   }
 
   function renderStrip(color: 'w' | 'b') {
-    const isMine = vsComputer ? color === me : color === 'w'
+    const isMine = fixedSide ? color === me : color === 'w'
     const colorName = color === 'w' ? 'White' : 'Black'
     let sub: string
     if (vsComputer) {
       sub = isMine ? `You · ${colorName}` : `${level?.name} computer · ${colorName}`
+    } else if (isOnline) {
+      sub = isMine ? `You · ${colorName}` : `Friend · ${colorName}`
     } else {
       sub = isMine ? `Player 1 · ${colorName}` : `Player 2 · ${colorName}`
     }
     const other = color === 'w' ? 'b' : 'w'
+    let note: string | undefined
+    if (vsComputer && !isMine && thinking) note = 'Thinking…'
+    if (isOnline && !isMine && opponentOffline) note = 'Offline'
     return (
       <PlayerStrip
         character={isMine ? mine : opponent}
         sub={sub}
         active={!outcome && game.turn() === color}
-        note={vsComputer && !isMine && thinking ? 'Thinking…' : undefined}
+        note={note}
         captured={capturedBy[color]}
         capturedColor={other}
         pieceSet={theme.pieceSet}
@@ -628,7 +770,13 @@ export default function Game({
       </div>
 
       <aside className="panel">
-        <h2>{vsComputer ? `vs Computer · ${level?.name}` : 'Pass and play'}</h2>
+        <h2>
+          {vsComputer
+            ? `vs Computer · ${level?.name}`
+            : isOnline
+              ? `Online · vs ${opponent.name}`
+              : 'Pass and play'}
+        </h2>
         <ol className="moves" ref={listRef}>
           {rows.length === 0 && <li className="empty">No moves yet</li>}
           {rows.map((r) => (
@@ -649,6 +797,11 @@ export default function Game({
           {status}
           {lastEp && epButton}
         </p>
+        {onlineNote && (
+          <p className="notice" role="status">
+            {onlineNote}
+          </p>
+        )}
         {notice && (
           <p className="notice" role="status">
             {notice}
@@ -669,7 +822,7 @@ export default function Game({
           Show legal moves
         </label>
 
-        {!vsComputer && (
+        {!fixedSide && (
           <label className="toggle">
             <input
               type="checkbox"
@@ -701,21 +854,23 @@ export default function Game({
         </div>
 
         <div className="buttons">
-          <button onClick={undo} disabled={!canUndo}>
-            Undo
-          </button>
-          {!vsComputer && (
+          {!isOnline && (
+            <button onClick={undo} disabled={!canUndo}>
+              Undo
+            </button>
+          )}
+          {!fixedSide && (
             <button onClick={() => setFlipped((f) => !f)} disabled={autoFlip}>
               Flip board
             </button>
           )}
-          <button onClick={offerDraw} disabled={!canAct}>
-            {drawBusy ? 'Asking…' : 'Offer draw'}
+          <button onClick={offerDraw} disabled={!canAct || myOfferPending}>
+            {drawBusy ? 'Asking…' : myOfferPending ? 'Draw offered' : 'Offer draw'}
           </button>
           <button onClick={() => setDialog('resign')} disabled={!canAct}>
             Resign
           </button>
-          <button onClick={newGame}>New game</button>
+          {!isOnline && <button onClick={newGame}>New game</button>}
           <button onClick={leave}>Menu</button>
         </div>
       </aside>
@@ -723,7 +878,11 @@ export default function Game({
       {confirmLeave && (
         <ConfirmDialog
           title="Leave this game?"
-          message="Your progress in this game will be lost."
+          message={
+            isOnline
+              ? `${opponent.name} will see you as disconnected. Open the same link to come back.`
+              : 'Your progress in this game will be lost.'
+          }
           confirmLabel="Leave game"
           cancelLabel="Keep playing"
           onConfirm={onExit}
@@ -733,9 +892,9 @@ export default function Game({
 
       {dialog === 'resign' && (
         <ConfirmDialog
-          title={vsComputer ? 'Resign this game?' : `${colorName(game.turn())} resigns?`}
+          title={fixedSide ? 'Resign this game?' : `${colorName(game.turn())} resigns?`}
           message={
-            vsComputer
+            fixedSide
               ? 'You will lose the game.'
               : `${colorName(game.turn())} will lose the game.`
           }
@@ -763,6 +922,25 @@ export default function Game({
         />
       )}
 
+      {online && drawOffer === oppColor && !outcome && (
+        <ConfirmDialog
+          title="Draw offer"
+          message={`${opponent.name} offers a draw. Do you accept?`}
+          confirmLabel="Accept draw"
+          cancelLabel="Decline"
+          onConfirm={() =>
+            online
+              .actions.answerDraw(true)
+              .catch(() => setNotice('Could not answer the draw offer.'))
+          }
+          onCancel={() =>
+            online.actions
+              .answerDraw(false)
+              .catch(() => setNotice('Could not answer the draw offer.'))
+          }
+        />
+      )}
+
       {epOpen && (
         <InfoDialog
           title="En passant"
@@ -784,12 +962,16 @@ export default function Game({
           kind={
             outcome.winner === null
               ? 'draw'
-              : vsComputer && outcome.winner !== me
+              : fixedSide && outcome.winner !== me
                 ? 'loss'
                 : 'win'
           }
           headline={outcome.headline}
-          reason={outcome.reason}
+          reason={
+            oppWantsRematch && !iWantRematch
+              ? `${outcome.reason}. ${opponent.name} wants a rematch!`
+              : outcome.reason
+          }
           onRematch={rematch}
           onNewGame={onNewGame}
           onCopyPgn={copyPgn}

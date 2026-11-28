@@ -917,3 +917,50 @@ button.me:hover {
   border-color: transparent;
   color: var(--muted);
 }
+
+/* Online: share link and waiting state */
+.share-row {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.share-row input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0 0.9rem;
+  border-radius: 0.65rem;
+  border: 1px solid var(--btn-line);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 1rem;
+}
+
+.waiting {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+}
+
+.waiting::before {
+  content: '';
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: waiting-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes waiting-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .waiting::before {
+    animation: none;
+  }
+}

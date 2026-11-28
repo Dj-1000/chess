@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-type Mode = 'pass' | 'computer'
+type Mode = 'pass' | 'computer' | 'friend'
 
 const MODES: {
   id: 'computer' | 'friend' | 'pass'
@@ -27,8 +27,8 @@ const MODES: {
     id: 'friend',
     title: 'Play a friend online',
     text: 'Create a game and send the link. No account needed.',
-    cta: 'Coming soon',
-    ready: false,
+    cta: 'Create game',
+    ready: true,
     icon: (
       <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
     ),
@@ -81,7 +81,7 @@ export default function Home({ onPlay }: { onPlay: (mode: Mode) => void }) {
             <button
               className="cta primary"
               disabled={!m.ready}
-              onClick={() => m.id !== 'friend' && onPlay(m.id)}
+              onClick={() => onPlay(m.id)}
             >
               {m.cta}
             </button>

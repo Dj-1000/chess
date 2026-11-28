@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { APP_NAME } from './config'
 import type { ThemeId } from './themes'
 import type { Level } from './levels'
@@ -8,6 +8,11 @@ import Game from './Game'
 import Avatar from './Avatar'
 import ChooseCharacter from './ChooseCharacter'
 import { characterById, getSavedPlayerId, savePlayerId } from './players'
+import { gameFromUrl, setUrlGame } from './links'
+
+// The online screens (and Firebase with them) are downloaded only when needed
+const OnlineSetup = lazy(() => import('./OnlineSetup'))
+const OnlineRoom = lazy(() => import('./OnlineRoom'))
 
 function loadTheme(): ThemeId {
   try {
@@ -19,10 +24,12 @@ function loadTheme(): ThemeId {
   return 'classic'
 }
 
-type Screen = 'home' | 'setup' | 'pass' | 'computer'
+type Screen = 'home' | 'setup' | 'pass' | 'computer' | 'online-setup' | 'online'
 
 export default function App() {
-  const [screen, setScreen] = useState<Screen>('home')
+  // Opening a shared link goes straight to that online game
+  const [onlineId, setOnlineId] = useState<string | null>(gameFromUrl)
+  const [screen, setScreen] = useState<Screen>(() => (gameFromUrl() ? 'online' : 'home'))
   const [themeId, setThemeId] = useState<ThemeId>(loadTheme)
   const [config, setConfig] = useState<{ level: Level; color: 'w' | 'b' } | null>(
     null,
@@ -45,10 +52,19 @@ export default function App() {
     }
   }, [themeId])
 
-  const goHome = () => setScreen('home')
+  const goHome = () => {
+    setUrlGame(null)
+    setOnlineId(null)
+    setScreen('home')
+  }
+  const openOnline = (id: string) => {
+    setUrlGame(id)
+    setOnlineId(id)
+    setScreen('online')
+  }
   const me = playerId ? characterById(playerId) : null
   // Changing character is only possible between games
-  const canChange = screen === 'home' || screen === 'setup'
+  const canChange = screen === 'home' || screen === 'setup' || screen === 'online-setup'
 
   return (
     <main className="app">
@@ -96,6 +112,8 @@ export default function App() {
                 if (mode === 'pass') {
                   setGameKey((k) => k + 1)
                   setScreen('pass')
+                } else if (mode === 'friend') {
+                  setScreen('online-setup')
                 } else {
                   setScreen('setup')
                 }
@@ -112,6 +130,40 @@ export default function App() {
                 setScreen('computer')
               }}
             />
+          )}
+
+          {(screen === 'online-setup' || screen === 'online') && (
+            <Suspense
+              fallback={
+                <section className="setup">
+                  <div className="setup-card">
+                    <p className="waiting">Loading…</p>
+                  </div>
+                </section>
+              }
+            >
+              {screen === 'online-setup' && (
+                <OnlineSetup
+                  onBack={goHome}
+                  onCreate={async (color) => {
+                    const { createGame } = await import('./online')
+                    openOnline(await createGame(playerId, color))
+                  }}
+                />
+              )}
+
+              {screen === 'online' && onlineId && (
+                <OnlineRoom
+                  key={onlineId}
+                  gameId={onlineId}
+                  playerId={playerId}
+                  themeId={themeId}
+                  onThemeChange={setThemeId}
+                  onExit={goHome}
+                  onSwitchGame={openOnline}
+                />
+              )}
+            </Suspense>
           )}
 
           {screen === 'pass' && (
