@@ -724,12 +724,6 @@ button.me:hover {
   border-color: var(--btn-line);
 }
 
-.me small {
-  font-size: 0.8rem;
-  font-weight: 400;
-  color: var(--muted);
-}
-
 .me .avatar {
   width: 2.2rem;
   height: 2.2rem;
@@ -1166,4 +1160,49 @@ button:focus-visible {
 
 .credit {
   padding: 0.5rem 2rem 1.25rem;
+}
+
+/* Character in the header: a pencil badge appears on hover */
+.me-avatar {
+  position: relative;
+  display: block;
+}
+
+.me-edit {
+  position: absolute;
+  right: -0.3rem;
+  bottom: -0.3rem;
+  width: 1.15rem;
+  height: 1.15rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 0 0 0 0.15rem var(--bg);
+  opacity: 0;
+  transform: scale(0.7);
+  transition:
+    opacity 0.15s,
+    transform 0.15s;
+}
+
+.me-edit svg {
+  width: 60%;
+  height: 60%;
+}
+
+button.me:hover .me-edit,
+button.me:focus-visible .me-edit {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* Touch screens can't hover, so keep the badge visible there */
+@media (hover: none) {
+  .me-edit {
+    opacity: 1;
+    transform: scale(1);
+  }
 }

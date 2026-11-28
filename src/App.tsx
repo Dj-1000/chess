@@ -79,12 +79,27 @@ export default function App() {
             (canChange ? (
               <button
                 className="me"
-                title="Change your character"
+                title="Edit your character"
+                aria-label={`${me.name}. Edit your character`}
                 onClick={() => setChoosing(true)}
               >
-                <Avatar character={me} />
+                <span className="me-avatar">
+                  <Avatar character={me} />
+                  <span className="me-edit" aria-hidden="true">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                      <path d="m15 5 4 4" />
+                    </svg>
+                  </span>
+                </span>
                 <span>{me.name}</span>
-                <small>Change</small>
               </button>
             ) : (
               <div className="me">
